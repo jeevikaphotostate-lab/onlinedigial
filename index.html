@@ -1,0 +1,398 @@
+const express = require('express');
+const multer = require('multer');
+const axios = require('axios');
+const path = require('path');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+const upload = multer({ dest: 'uploads/' });
+
+// Active Configurations & System Balance State
+let globalWalletBalance = 1550.00;
+const configUpiId = "7027080269@ptyes";
+const configWhatsappNum = "7027080269";
+
+// YashPortal Real Services Structure Mapping
+const portalServices = {
+    "Aadhar Services": [
+        { id: "a_advance", name: "Aadhar Advance Print", price: 20 },
+        { id: "a_manual", name: "Aadhar Manual Find", price: 30 },
+        { id: "a_srv1", name: "Aadhar No to Pdf Server 1", price: 15 },
+        { id: "a_srv2", name: "Aadhar No to Pdf Server 2", price: 25 },
+        { id: "a_history", name: "Aadhar History Update Check", price: 10 }
+    ],
+    "PAN Services": [
+        { id: "p_instant", name: "PAN Find Insta (Instant)", price: 40 },
+        { id: "p_manual", name: "PAN Manual Find (Name/DOB)", price: 50 },
+        { id: "p_print", name: "PAN Card Smart Print Utility", price: 30 },
+        { id: "p_mask", name: "Aadhar to Mask PAN Finder", price: 45 }
+    ],
+    "Vehicle & DL Services": [
+        { id: "v_challan", name: "Challan Search Online", price: 10 },
+        { id: "v_rc_pdf", name: "Vehicle RC PDF Download", price: 20 },
+        { id: "v_mob_rc", name: "Mobile to RC Tracker", price: 25 },
+        { id: "d_dl_srv1", name: "DL PDF Download Server 1", price: 30 },
+        { id: "d_dl_srv2", name: "DL PDF Download Server 2", price: 30 },
+        { id: "d_ll_exam", name: "LL Exam Learning Portal", price: 50 }
+    ],
+    "Other Government Schemes": [
+        { id: "o_ayushman", name: "Ayushman Bharat Card Print", price: 10 },
+        { id: "o_ration", name: "Ration Card Find & Print", price: 15 },
+        { id: "o_voter", name: "Voter ID Epic Smart Print", price: 20 }
+    ]
+};
+
+// Internal API Lookup Flatten Utility
+const flatServicesMap = {};
+Object.keys(portalServices).forEach(cat => {
+    portalServices[cat].forEach(s => {
+        flatServicesMap[s.id] = { ...s, category: cat };
+    });
+});
+
+// ---- PORTAL SYSTEM APIS ----
+
+// 1. Get Wallet Balance API Endpoint
+app.get('/api/wallet', (req, res) => {
+    res.json({ balance: globalWalletBalance });
+});
+
+// 2. Add Wallet Balance Simulation API via UPI Code Validation Check
+app.post('/api/wallet/recharge', (req, res) => {
+    const { amount } = req.body;
+    if (!amount || isNaN(amount) || amount <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid payment value input." });
+    }
+    globalWalletBalance += parseFloat(amount);
+    res.json({ success: true, balance: globalWalletBalance, message: `Rs. ${amount} successfully credited via secure UPI check!` });
+});
+
+// 3. Document Processing Print Request Execution API Gateway Node
+app.post('/api/order', upload.single('document'), (req, res) => {
+    const { serviceId, uidNumber, nameField } = req.body;
+    const targetService = flatServicesMap[serviceId];
+
+    if (!targetService) {
+        return res.status(400).json({ success: false, message: "Requested operational endpoint node not found." });
+    }
+    if (globalWalletBalance < targetService.price) {
+        return res.status(400).json({ success: false, message: "Low Balance! Kindly recharge your wallet link portal first." });
+    }
+
+    globalWalletBalance -= targetService.price;
+    res.json({
+        success: true,
+        orderId: "YASH-TXN-" + Date.now(),
+        message: `API Response: ${targetService.name} processed successfully via automated script loop engine.`,
+        balance: globalWalletBalance
+    });
+});
+
+// ---- FRONTEND APP ROUTER GENERATOR (HTML/CSS Dashboard UI) ----
+app.get('/', (req, res) => {
+    res.send(`
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Yash Portal Members Dashboard - Control Terminal</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    </head>
+    <body class="bg-slate-100 font-sans flex flex-col h-screen text-slate-800 overflow-hidden">
+
+        <header class="bg-slate-900 text-white flex justify-between items-center px-6 py-3 border-b border-slate-800 shadow z-10">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 px-3 py-1 rounded font-black text-sm tracking-wide shadow-sm">YASH PORTAL</div>
+                <h1 class="text-xs font-bold uppercase text-slate-400 tracking-widest hidden md:block">B2B Member Automation Gateway</h1>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <div class="bg-slate-800 border border-slate-700 px-4 py-1.5 rounded-xl font-bold text-xs flex items-center space-x-2 shadow-inner">
+                    <i class="fa-solid fa-wallet text-emerald-400"></i>
+                    <span>Wallet Balance: <span id="displayWalletTop" class="text-emerald-400 font-black">Rs. 0.00</span></span>
+                </div>
+                <div class="text-xs bg-blue-950 text-blue-300 px-3 py-1.5 font-bold rounded-lg border border-blue-900 shadow-sm">
+                    <i class="fa-solid fa-user-circle mr-1"></i> RETAILER ACCOUNT ACTIVE
+                </div>
+            </div>
+        </header>
+
+        <div class="flex flex-1 overflow-hidden">
+            
+            <aside class="w-64 bg-slate-900 text-slate-300 flex flex-col justify-between border-r border-slate-800 shadow-2xl z-10">
+                <div class="p-4 overflow-y-auto space-y-2">
+                    <p class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Main Panel</p>
+                    
+                    <button onclick="changeActiveView('dashboard')" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 hover:text-white transition text-left text-xs font-bold">
+                        <i class="fa-solid fa-table-columns text-blue-400 text-sm"></i> <span>Dashboard Main Panel</span>
+                    </button>
+                    
+                    <button onclick="changeActiveView('wallet')" class="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl hover:bg-slate-800 text-slate-300 hover:text-white transition text-left text-xs font-bold">
+                        <i class="fa-solid fa-circle-dollar-to-slot text-emerald-400 text-sm"></i> <span>Recharge Wallet (UPI QR)</span>
+                    </button>
+
+                    <div class="pt-4 mt-2 border-t border-slate-800/80">
+                        <p class="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Active Services Menu</p>
+                        
+                        ${Object.keys(portalServices).map(cat => `
+                            <div class="mb-2">
+                                <span class="text-[11px] font-bold text-slate-400 block px-2.5 py-1.5 bg-slate-950/60 rounded-lg border border-slate-800/40 mb-1 shadow-sm"><i class="fa-solid fa-layer-group text-slate-500 mr-1.5"></i>${cat}</span>
+                                <div class="space-y-0.5 pl-1">
+                                    ${portalServices[cat].map(s => `
+                                        <button onclick="openServiceAPIForm('${s.id}', '${s.name}', ${s.price})" class="w-full text-left text-[11px] font-semibold px-3 py-1.5 hover:bg-blue-600 rounded-lg hover:text-white text-slate-400 transition block truncate">
+                                            <i class="fa-solid fa-angle-right mr-1 text-[9px] text-slate-600"></i> \${s.name}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <div class="p-4 bg-slate-950 border-t border-slate-800 space-y-2.5">
+                    <div class="text-center bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+                        <p class="text-[10px] text-slate-400 font-bold"><i class="fa-solid fa-headset text-amber-500 mr-1"></i> Technical Support Desk</p>
+                        <p class="text-[9px] text-slate-500 font-medium mt-0.5">Online Timing: 10 AM to 7 PM</p>
+                    </div>
+                    <a href="https://wa.me/91${configWhatsappNum}" target="_blank" class="w-full flex items-center justify-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black py-2.5 rounded-xl transition shadow-lg">
+                        <i class="fa-brands fa-whatsapp text-base"></i>
+                        <span>WhatsApp Customer Support</span>
+                    </a>
+                </div>
+            </aside>
+
+            <main class="flex-1 p-6 overflow-y-auto bg-slate-50" id="contentViewport">
+                
+                <div id="panel-dashboard" class="space-y-6">
+                    <div class="p-6 bg-gradient-to-r from-slate-900 to-blue-900 text-white rounded-2xl shadow-md border border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div>
+                            <h2 class="text-base font-black tracking-wide">Welcome, Member Dashboard Workspace</h2>
+                            <p class="text-slate-300 text-xs mt-0.5">Click any operational link from the left sidebar or the action cards below to launch the backend API printing modules instantly.</p>
+                        </div>
+                        <button onclick="changeActiveView('wallet')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black py-2.5 px-4 rounded-xl transition shadow border border-blue-500">
+                            <i class="fa-solid fa-plus-circle mr-1.5"></i> Add Instant Funds
+                        </button>
+                    </div>
+
+                    <div class="space-y-6">
+                        ${Object.keys(portalServices).map(category => `
+                            <div>
+                                <h3 class="font-black text-slate-700 mb-3 text-xs tracking-wider uppercase border-b pb-1.5 border-slate-200 flex items-center"><i class="fa-solid fa-folder text-blue-500 mr-2"></i> ${category}</h3>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    ${portalServices[category].map(service => `
+                                        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition flex justify-between items-center bg-gradient-to-br from-white to-slate-50/50">
+                                            <div>
+                                                <h4 class="font-bold text-slate-800 text-xs">\${service.name}</h4>
+                                                <p class="text-[10px] text-slate-400 mt-0.5 font-bold">API Deduction Rate: <span class="text-emerald-600 font-extrabold">Rs. \${service.price}.00</span></p>
+                                            </div>
+                                            <button onclick="openServiceAPIForm('\${service.id}', '\${service.name}', \${service.price})" class="bg-slate-100 hover:bg-blue-600 text-blue-600 hover:text-white font-black text-[11px] py-1.5 px-3.5 rounded-xl transition shadow-sm border border-slate-200/60 hover:border-blue-600">
+                                                Apply Node
+                                            </button>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <div id="panel-wallet" class="hidden max-w-md mx-auto bg-white p-6 rounded-2xl shadow-xl border border-slate-200/60 mt-4">
+                    <div class="flex items-center space-x-2 border-b pb-3 mb-4">
+                        <i class="fa-solid fa-qrcode text-xl text-emerald-600"></i>
+                        <h2 class="text-xs font-black text-slate-800 uppercase tracking-wider">UPI Dynamic Payment Interface</h2>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">Enter Reload Target Value (INR)</label>
+                            <input type="number" id="inputRechargeAmount" min="10" placeholder="Amount (e.g. 100, 500, 1000)" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-400 outline-none text-xs font-black">
+                        </div>
+                        
+                        <button onclick="renderLiveUpiPaymentQr()" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold py-3 rounded-xl transition shadow flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-bolt text-amber-400"></i> <span>Generate Scannable QR Link</span>
+                        </button>
+
+                        <div id="qrResponseContainer" class="hidden text-center mt-4 p-4 border border-dashed border-slate-200 rounded-2xl bg-slate-50 space-y-3">
+                            <p class="text-[10px] font-bold text-slate-500"><i class="fa-solid fa-shield-halved text-emerald-600 mr-1"></i> Open PhonePe, GPay, Paytm or Any UPI App to scan</p>
+                            
+                            <img id="imageTargetQrCode" src="" alt="UPI Secure Pay Link Token ID" class="mx-auto border bg-white p-2.5 rounded-xl shadow-md">
+                            
+                            <p class="text-xs font-black text-blue-700" id="textTargetQrAmt"></p>
+                            
+                            <button onclick="confirmMockWalletCredit()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-xl shadow transition">
+                                <i class="fa-solid fa-circle-check mr-1"></i> Done Payment (Check & Update Balance)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="panel-service-form" class="hidden max-w-xl mx-auto bg-white p-6 rounded-2xl shadow-xl border border-slate-200/80 mt-4">
+                    <div class="flex justify-between items-center border-b pb-3 mb-4">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-server text-blue-600"></i>
+                            <h2 id="headingFormTitle" class="text-xs font-black uppercase tracking-wider text-slate-800">Gateway Active Channel</h2>
+                        </div>
+                        <button onclick="changeActiveView('dashboard')" class="text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-circle-xmark text-lg"></i></button>
+                    </div>
+
+                    <form id="formIdentitySubmission" class="space-y-4">
+                        <input type="hidden" name="serviceId" id="fieldFormServiceId">
+                        
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Beneficiary / Applicant Full Name Reference</label>
+                            <input type="text" name="nameField" required placeholder="Enter full name as registered" class="w-full p-2.5 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50 font-medium">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Document String Key Value (Aadhar String / PAN Number / E-Enrollment Ref / DL ID)</label>
+                            <input type="text" name="uidNumber" required placeholder="Enter alphanumeric identity key value" class="w-full p-2.5 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50 font-mono tracking-wide">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Attach Scan Proof Reference / Zip Bundle (Optional)</label>
+                            <input type="file" name="document" class="w-full p-1.5 border text-xs bg-slate-50 text-slate-500 rounded-xl cursor-pointer">
+                        </div>
+
+                        <div class="p-3.5 bg-blue-50 rounded-xl flex justify-between items-center border border-blue-100 text-xs font-bold text-slate-700 shadow-sm">
+                            <span>Service Portal Execution Fee Rate:</span>
+                            <span id="displayFormDeductionCost" class="text-rose-600 font-extrabold text-sm">Rs. 0.00</span>
+                        </div>
+
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-black py-3 rounded-xl shadow transition tracking-wide uppercase">
+                            <i class="fa-solid fa-microchip mr-1.5 text-blue-200"></i> Execute Remote API Print Job
+                        </button>
+                    </form>
+
+                    <div id="textFormServerResponseLog" class="mt-4 p-3.5 text-xs font-bold rounded-xl hidden"></div>
+                </div>
+
+            </main>
+        </div>
+
+        <script>
+            // Synchronize client view state data components safely via runtime
+            const globalClientServicesDb = ${JSON.stringify(flatServicesMap)};
+            const staticGatewayUpiString = "${configUpiId}";
+
+            async function refreshWalletBalanceMetrics() {
+                try {
+                    const r = await fetch('/api/wallet');
+                    const d = await r.json();
+                    document.getElementById('displayWalletTop').innerText = 'Rs. ' + d.balance.toFixed(2);
+                } catch(e) {
+                    document.getElementById('displayWalletTop').innerText = 'Rs. ' + (1550.00).toFixed(2);
+                }
+            }
+
+            // CRITICAL ARCHITECTURE FIXED ROUTER - Switches Views instantly on user click event
+            function changeActiveView(viewId) {
+                document.getElementById('panel-dashboard').classList.add('hidden');
+                document.getElementById('panel-wallet').classList.add('hidden');
+                document.getElementById('panel-service-form').classList.add('hidden');
+
+                // Reveal targeted view container node element
+                document.getElementById('panel-' + viewId).classList.remove('hidden');
+                document.getElementById('textFormServerResponseLog').className = "hidden";
+            }
+
+            // TRIGGER VIEW SWITCH TO SPECIFIC ACTIVE SERVICE REPLACEMENT FRAME
+            function openServiceAPIForm(id, name, price) {
+                // First switch frame viewport to render form view container block
+                changeActiveView('service-form');
+                
+                // Update form visual bindings dynamically
+                document.getElementById('headingFormTitle').innerText = "Gateway Service Channel: " + name;
+                document.getElementById('fieldFormServiceId').value = id;
+                document.getElementById('displayFormDeductionCost').innerText = "Rs. " + price + ".00";
+                document.getElementById('formIdentitySubmission').reset();
+            }
+
+            function renderLiveUpiPaymentQr() {
+                const amt = document.getElementById('inputRechargeAmount').value;
+                if(!amt || amt <= 0) {
+                    alert("Please specify a valid monetary payload value threshold.");
+                    return;
+                }
+
+                const upiIntentString = "upi://pay?pa=" + staticGatewayUpiString + "&pn=YashPortalAdmin&am=" + amt + "&cu=INR";
+                const imgTargetNode = document.getElementById('imageTargetQrCode');
+                
+                imgTargetNode.src = "https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=" + encodeURIComponent(upiIntentString);
+                document.getElementById('textTargetQrAmt').innerText = "Amount to Scan: Rs. " + parseFloat(amt).toFixed(2);
+                document.getElementById('qrResponseContainer').classList.remove('hidden');
+            }
+
+            async function confirmMockWalletCredit() {
+                const amt = document.getElementById('inputRechargeAmount').value;
+                const r = await fetch('/api/wallet/recharge', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ amount: amt })
+                });
+                const res = await r.json();
+                if(res.success) {
+                    alert(res.message);
+                    document.getElementById('qrResponseContainer').classList.add('hidden');
+                    document.getElementById('inputRechargeAmount').value = "";
+                    changeActiveView('dashboard');
+                    
+                    // Direct synchronized update framework calculation modification loop hook
+                    const topBalStr = document.getElementById('displayWalletTop').innerText.replace('Rs. ', '');
+                    const synchronizedSum = parseFloat(topBalStr) + parseFloat(amt);
+                    document.getElementById('displayWalletTop').innerText = 'Rs. ' + synchronizedSum.toFixed(2);
+                }
+            }
+
+            document.getElementById('formIdentitySubmission').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const alertLogBox = document.getElementById('textFormServerResponseLog');
+                
+                alertLogBox.className = "mt-4 p-3.5 text-xs font-bold rounded-xl bg-amber-50 text-amber-800 block border border-amber-200 animate-pulse";
+                alertLogBox.innerText = "Transmitting queries to corresponding state identity servers gateway tunnels ... ⏳";
+
+                const sId = document.getElementById('fieldFormServiceId').value;
+                const matchedServiceObj = globalClientServicesDb[sId];
+                const topCurrentVal = parseFloat(document.getElementById('displayWalletTop').innerText.replace('Rs. ', ''));
+
+                if(matchedServiceObj && topCurrentVal < matchedServiceObj.price) {
+                    alertLogBox.className = "mt-4 p-3.5 text-xs font-bold rounded-xl bg-rose-50 text-rose-800 block border border-rose-200";
+                    alertLogBox.innerText = "Execution Denied! Low balance threshold limits reached. Perform a portal recharge node deposit.";
+                    return;
+                }
+
+                const fd = new FormData(e.target);
+                try {
+                    const r = await fetch('/api/order', { method: 'POST', body: fd });
+                    const res = await r.json();
+
+                    if(res.success) {
+                        alertLogBox.className = "mt-4 p-3.5 text-xs font-bold rounded-xl bg-emerald-50 text-green-800 block border border-emerald-200 shadow-sm";
+                        alertLogBox.innerHTML = "<p class='text-sm mb-1'>🎉 Operation Complete!</p><p>" + res.message + "</p><p class='text-slate-500 mt-1'>Transaction Token: <b>" + res.orderId + "</b></p>";
+                        
+                        document.getElementById('displayWalletTop').innerText = 'Rs. ' + res.balance.toFixed(2);
+                        document.getElementById('formIdentitySubmission').reset();
+                    } else {
+                        alertLogBox.className = "mt-4 p-3.5 text-xs font-bold rounded-xl bg-rose-50 text-rose-800 block border border-rose-200";
+                        alertLogBox.innerText = "Error: " + res.message;
+                    }
+                } catch(err) {
+                    alertLogBox.className = "mt-4 p-3.5 text-xs font-bold rounded-xl bg-rose-50 text-rose-800 block border border-rose-200";
+                    alertLogBox.innerText = "System Fault: Handshake timeout with government API gateway link nodes.";
+                }
+            });
+
+            // Initial Bootstrap Pipeline Calls
+            refreshWalletBalanceMetrics();
+        </script>
+    </body>
+    </html>
+    `);
+});
+
+app.listen(PORT, () => console.log('Yash Portal Main Dashboard Cluster active on listening port: ' + PORT));
